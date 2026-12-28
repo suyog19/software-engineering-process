@@ -20,28 +20,36 @@ from conftest import profile
 ])
 def test_sandbox_is_optional(manifest, family, level, signals):
     manifest["process"]["profile"] = family
-    if level == "Protected":
-        manifest["overrides"]["agent_execution"].pop("sandbox")
-    else:
-        manifest["overrides"].pop("agent_execution")
+    manifest["overrides"].pop("agent_execution")
     result = classify(policy_root(), profile(family), manifest, declared=signals)
     assert result.delivery_profile == level
     execution = evaluate(policy_root(), manifest, result)["agent_execution"]
     assert execution["enforcement_ready"]
     assert not execution["sandbox_required"]
     assert execution["sandbox"] is None
+    assert execution["network_default"] == "platform"
+    assert not execution["network_allowlist_required"]
+    assert execution["network_enforcement"] is None
+    assert not execution["audit_log_required"]
+    assert execution["audit_sink"] is None
     assert execution["credential_isolation_required"]
 
 
-@pytest.mark.parametrize("missing", ["network_enforcement", "audit_sink"])
-def test_protected_still_requires_network_and_audit(manifest, missing):
-    manifest["overrides"]["agent_execution"].pop(missing)
+@pytest.mark.parametrize("settings", [
+    {"network_enforcement": "firewall"},
+    {"audit_sink": "test-audit"},
+    {"network_enforcement": "proxy", "audit_sink": "ci"},
+])
+def test_protected_reports_optional_settings_independently(manifest, settings):
+    manifest["overrides"]["agent_execution"] = settings
     result = classify(policy_root(), profile("generic"), manifest, declared={"secrets": True})
-    with pytest.raises(ProcessError, match="network enforcement and audit sink"):
-        evaluate(policy_root(), manifest, result)
+    execution = evaluate(policy_root(), manifest, result)["agent_execution"]
+    assert execution["network_enforcement"] == settings.get("network_enforcement")
+    assert execution["audit_sink"] == settings.get("audit_sink")
+    assert execution["tool_default"] == "deny"
 
 
-def test_allowlists_extend_deny_defaults_without_granting_production(manifest):
+def test_optional_controls_do_not_grant_production(manifest):
     manifest["overrides"]["agent_execution"].update({
         "allowed_network_destinations": ["pypi.org"], "allowed_tools": ["python", "pytest"]})
     result = classify(policy_root(), profile("generic"), manifest, declared={"secrets": True})
@@ -49,7 +57,7 @@ def test_allowlists_extend_deny_defaults_without_granting_production(manifest):
     execution = obligations["agent_execution"]
     assert execution["sandbox"] == "ephemeral-vm"
     assert not execution["sandbox_required"]
-    assert execution["network_default"] == execution["tool_default"] == "deny"
+    assert execution["tool_default"] == "deny"
     assert execution["allowed_network_destinations"] == ["pypi.org"]
     assert execution["production_credentials_prohibited"]
     assert obligations["human_production_boundary"]["automation_may_promote"] is False
@@ -57,7 +65,7 @@ def test_allowlists_extend_deny_defaults_without_granting_production(manifest):
 
 def test_locked_security_cannot_be_weakened(manifest):
     core = load_policy(policy_root(), "generic")[0]
-    manifest["overrides"]["controls"] = {"agent_execution_security": {"network_default": "allow"}}
+    manifest["overrides"]["controls"] = {"agent_execution_security": {"tool_default": "allow"}}
     with pytest.raises(ProcessError, match="locked control"):
         validate_overrides(core, manifest)
 

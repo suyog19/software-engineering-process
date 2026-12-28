@@ -10,8 +10,8 @@ and reruns every job, so earlier readiness cannot carry forward.
 The Lean path requires only configured focused validation and one authenticated
 fresh-context review artifact. Standard additionally requires integration
 validation and functional QA evidence. Protected requires focused, integration,
-negative, and security validation, the remaining policy predicates, network
-enforcement and an audit sink, and manual owner production authorization.
+negative, and security validation, the remaining policy predicates and manual
+owner production authorization.
 The reference workflow never merges or deploys.
 
 Declare exact repository-relative YAML paths below `.github/workflows/` in

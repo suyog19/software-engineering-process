@@ -6,13 +6,14 @@ enforcement requirement.
 
 All executions use least privilege, isolate credentials, deny production
 credentials and authority, treat issues, documentation, source, dependency
-metadata, tool output, and web content as untrusted data, and preserve an audit
-trail. Network and tools are deny-by-default and may be opened only through
-repository allowlists. External mutations and destructive actions require
-explicit authorization scoped to the exact target. Sandboxing is optional at every risk level and in every
-environment. Protected execution still requires network enforcement and an
-audit sink. A successful evaluation checks declarations. It cannot verify
-host filesystem isolation.
+metadata, tool output, and web content as untrusted data. Tools are denied
+by default and require repository allowlists. External mutations and
+destructive actions require explicit authorization scoped to the exact target.
+
+Every profile can rely on the platform's network settings and omit a sandbox
+and an execution log destination. Evaluation reports supplied declarations
+without inspecting the host. Keep required CI and review evidence under
+the [evidence lifecycle](evidence-lifecycle.md).
 
 Repositories may strengthen the baseline under `overrides.agent_execution`:
 
@@ -41,8 +42,8 @@ attempted weakening through `overrides.controls.agent_execution_security`.
 - Credentials can be read from files, environment, process output, caches, or
   tool integrations. Forks receive no secrets; jobs use short-lived,
   environment-scoped credentials and redact audit output.
-- Unrestricted egress enables data exfiltration. Protected work uses a native
-  firewall/proxy allowlist and fails when enforcement is unavailable.
+- Unrestricted egress enables data exfiltration. A runner firewall or proxy
+  can restrict access to approved destinations.
 - Tool misuse can mutate external systems or production. Tool allowlists and
   scoped tokens separate read, write, approval, and promotion capabilities.
 - Malicious dependencies can execute during install/build. Lockfiles, trusted

@@ -64,13 +64,14 @@ redirection, interpolation, and compound shell expressions are intentionally not
 supported. Put complex validation in a reviewed repository script and configure
 that script as the command.
 
-### Upgrading to 1.5.0
+### Upgrading to 1.6.0
 
-All profiles and adoption modes can omit the sandbox declaration. Existing
-sandbox values remain valid and appear in evaluation output. No manifest
-schema change is needed. Protected work still requires network enforcement
-and an audit sink. Without host isolation, commands may access unrelated
-files available to the running account. Use a least-privilege account.
+All profiles and adoption modes can omit sandbox, network enforcement and
+audit destination declarations. Existing fields remain valid without schema
+migration. The evaluation field `network_default` now reports `platform`.
+Consumers that assumed a fixed deny value should check the runner configuration.
+A missing execution log destination can limit incident reconstruction. Required
+CI artifacts and review evidence still have their own retention rules.
 
 Review the inherited control changes, upgrade the pinned revision, regenerate
 the lock and adapters and rerun evaluation and readiness against the new head.

@@ -9,6 +9,7 @@ Status terms: **implemented** is executable and tested; **partial** works with s
 | Locked policy inheritance and upgrades | implemented | Immutable Git revision and reviewed upgrade required. |
 | Trusted Git classification | implemented | Full Git history/base must be available. |
 | Exact-SHA evidence and producer trust | implemented | GitHub provenance uses exact repository/workflow/ref identity; Standard/Protected require out-of-band platform provenance. |
+| First dev producer, issue #30 | experimental | Separate owner-authorized adapter for the exact participant PR 734 only. Requires a merged controller, live review and acceptance. See [first installation](first-install.md). |
 | Agent-execution security | partial | Policy and GitHub mapping implemented; Sandbox, network restrictions and execution log destinations are optional. Host settings remain platform-owned. |
 | End-to-end GitHub reference flow | implemented | Repository configures authorized workflow refs and review Environment. |
 | Outcome metrics | experimental | Optional repository aggregation; completeness depends on supplied events. |

@@ -139,6 +139,32 @@ def _validate_independent_review_v2(pred: dict) -> None:
 
 def verify_readiness(obligations: dict, attestations: Iterable[dict], schema: dict, sha: str,
                      trust_records: dict[str, dict] | None = None, artifact_root: Path | None = None) -> dict:
+    return _verify_readiness(obligations, attestations, schema, sha, trust_records, artifact_root,
+                             _verify_repository_workflow)
+
+
+def _verify_repository_workflow(obligations, repository, record, sha):
+    repo = obligations.get("repository", {})
+    allowed_key = "trusted_ci_workflows" if record.get("producer_class") == "trusted-ci" else "authorized_review_workflows"
+    if record["workflow_repository"].lower() != str(repository).lower() or record["workflow_path"] not in repo.get(allowed_key, []):
+        raise ProcessError("GitHub provenance workflow identity is not authorized by resolved repository policy")
+    mapping = obligations.get("adapter_mapping")
+    if mapping is None:
+        protected_branch = "main"
+    elif not isinstance(mapping, dict) or mapping.get("platform") != "github":
+        raise ProcessError("GitHub provenance requires a valid GitHub adapter_mapping")
+    else:
+        protected_branch = mapping.get("protected_branch", "main")
+        if not isinstance(protected_branch, str) or not protected_branch.strip():
+            raise ProcessError("GitHub adapter_mapping protected_branch must be a non-empty string")
+    workflow_ref = record["workflow_ref"]
+    immutable = len(workflow_ref) == 40 and all(char in "0123456789abcdef" for char in workflow_ref)
+    protected_default = workflow_ref == f"refs/heads/{protected_branch}" and record.get("ref_protected") is True
+    if record.get("event") == "pull_request" or not (immutable or protected_default) or (immutable and workflow_ref == sha):
+        raise ProcessError("GitHub provenance workflow ref is not authorized by the trusted-ref rule")
+
+
+def _verify_readiness(obligations, attestations, schema, sha, trust_records, artifact_root, check_workflow):
     classified_sha = obligations.get("classification", {}).get("target_revision")
     if classified_sha and classified_sha != sha:
         raise ProcessError(f"classification bound to wrong SHA: {classified_sha} != {sha}")
@@ -171,24 +197,7 @@ def verify_readiness(obligations: dict, attestations: Iterable[dict], schema: di
             if record.get("platform") == "github" and not all(record.get(k) for k in ("workflow_repository", "workflow_path", "workflow_ref", "run_id", "run_attempt", "job")):
                 raise ProcessError("GitHub evidence is missing workflow/run/job identity")
             if record.get("platform") == "github":
-                repo = obligations.get("repository", {})
-                allowed_key = "trusted_ci_workflows" if record.get("producer_class") == "trusted-ci" else "authorized_review_workflows"
-                if record["workflow_repository"].lower() != str(repository).lower() or record["workflow_path"] not in repo.get(allowed_key, []):
-                    raise ProcessError("GitHub provenance workflow identity is not authorized by resolved repository policy")
-                mapping = obligations.get("adapter_mapping")
-                if mapping is None:
-                    protected_branch = "main"
-                elif not isinstance(mapping, dict) or mapping.get("platform") != "github":
-                    raise ProcessError("GitHub provenance requires a valid GitHub adapter_mapping")
-                else:
-                    protected_branch = mapping.get("protected_branch", "main")
-                    if not isinstance(protected_branch, str) or not protected_branch.strip():
-                        raise ProcessError("GitHub adapter_mapping protected_branch must be a non-empty string")
-                workflow_ref = record["workflow_ref"]
-                immutable = len(workflow_ref) == 40 and all(char in "0123456789abcdef" for char in workflow_ref)
-                protected_default = workflow_ref == f"refs/heads/{protected_branch}" and record.get("ref_protected") is True
-                if record.get("event") == "pull_request" or not (immutable or protected_default) or (immutable and workflow_ref == sha):
-                    raise ProcessError("GitHub provenance workflow ref is not authorized by the trusted-ref rule")
+                check_workflow(obligations, repository, record, sha)
             if record.get("fork") and not record.get("base_repository_authorized"):
                 raise ProcessError("fork evidence was not authorized by the base repository")
             expires = record.get("expires_at")

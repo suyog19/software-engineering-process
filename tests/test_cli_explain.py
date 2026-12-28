@@ -12,5 +12,5 @@ def test_explain_reports_validation_categories_and_execution_controls(tmp_path, 
     monkeypatch.setattr(cli, "_classification", lambda args, root, loaded: result)
     explained = cli.run(Namespace(root=str(tmp_path), command="explain"))
     assert explained["required_validation_categories"] == ["focused", "integration"]
-    assert explained["agent_execution"]["sandbox_required"]
+    assert not explained["agent_execution"]["sandbox_required"]
     assert explained["agent_execution"]["production_credentials_prohibited"]

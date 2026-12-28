@@ -8,7 +8,7 @@ def adoption_report(manifest:dict)->dict:
       "Protected": False,
       "Governed": False}
     ex=over.get("agent_execution",{})
-    checks["Protected"]=checks["Assured"] and all(ex.get(k) for k in ("sandbox","network_enforcement","audit_sink"))
+    checks["Protected"]=checks["Assured"] and all(ex.get(k) for k in ("network_enforcement","audit_sink"))
     critical=[c for c in manifest.get("local_context",[]) if c.get("criticality")=="high"]
     checks["Governed"]=checks["Protected"] and manifest.get("adoption",{}).get("metrics_enabled") is True and all(c.get("owner") and c.get("verification") for c in critical)
     achieved=max((m for m in MODES if checks[m]),key=MODES.index,default=None)

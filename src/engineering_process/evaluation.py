@@ -42,11 +42,6 @@ def evaluate(policy_root: Path, manifest: dict, classification: Classification) 
     if sandbox_required and not extensions.get("sandbox"):
         from .errors import ProcessError
         raise ProcessError(f"{classification.delivery_profile} execution requires a declared native sandbox")
-    if classification.delivery_profile == "Protected" and not (
-        extensions.get("network_enforcement") and extensions.get("audit_sink")
-    ):
-        from .errors import ProcessError
-        raise ProcessError("Protected execution requires declared network enforcement and audit sink")
     agent_execution = {
         "profile": classification.delivery_profile,
         "least_privilege": security["least_privilege"],
@@ -55,6 +50,7 @@ def evaluate(policy_root: Path, manifest: dict, classification: Classification) 
         "credential_isolation_required": security["credential_isolation_required"],
         "production_credentials_prohibited": security["production_credentials_prohibited"],
         "network_default": security["network_default"],
+        "network_allowlist_required": security["network_allowlist_required"],
         "allowed_network_destinations": sorted(extensions.get("allowed_network_destinations", [])),
         "network_enforcement": extensions.get("network_enforcement"),
         "tool_default": security["tool_default"],

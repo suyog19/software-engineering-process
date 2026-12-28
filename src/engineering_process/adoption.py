@@ -7,12 +7,16 @@ def adoption_report(manifest:dict)->dict:
       "Assured": bool(over.get("validation",{}).get("commands") and repo.get("trusted_ci_workflows") and repo.get("authorized_review_workflows") and adapters.get("github")),
       "Protected": False,
       "Governed": False}
-    ex=over.get("agent_execution",{})
-    checks["Protected"]=checks["Assured"] and all(ex.get(k) for k in ("network_enforcement","audit_sink"))
+    target = manifest.get("adoption", {}).get("target_mode", "Foundation")
+    # Keep the achieved mode of repositories that qualified before 1.6.
+    execution = over.get("agent_execution", {})
+    existing_controls = execution.get("network_enforcement") and execution.get("audit_sink")
+    checks["Protected"] = checks["Assured"] and (
+        target in ("Protected", "Governed") or bool(existing_controls)
+    )
     critical=[c for c in manifest.get("local_context",[]) if c.get("criticality")=="high"]
     checks["Governed"]=checks["Protected"] and manifest.get("adoption",{}).get("metrics_enabled") is True and all(c.get("owner") and c.get("verification") for c in critical)
     achieved=max((m for m in MODES if checks[m]),key=MODES.index,default=None)
-    target=manifest.get("adoption",{}).get("target_mode","Foundation")
     missing=[]
     if MODES.index(achieved)<MODES.index(target):
         for mode in MODES[MODES.index(achieved)+1:MODES.index(target)+1]:

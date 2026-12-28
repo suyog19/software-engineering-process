@@ -12,24 +12,32 @@ from conftest import REV
 from conftest import profile
 
 
-def test_lean_remains_usable_without_enforced_isolation(manifest):
-    manifest["overrides"].pop("agent_execution")
-    obligations = evaluate(policy_root(), manifest, classify(policy_root(), profile("generic"), manifest))
-    assert obligations["agent_execution"]["enforcement_ready"]
-    assert not obligations["agent_execution"]["sandbox_required"]
+@pytest.mark.parametrize("family", ["generic", "frontend", "backend"])
+@pytest.mark.parametrize("level, signals", [
+    ("Lean", {}),
+    ("Standard", {"observable_behavior": True}),
+    ("Protected", {"secrets": True}),
+])
+def test_sandbox_is_optional(manifest, family, level, signals):
+    manifest["process"]["profile"] = family
+    if level == "Protected":
+        manifest["overrides"]["agent_execution"].pop("sandbox")
+    else:
+        manifest["overrides"].pop("agent_execution")
+    result = classify(policy_root(), profile(family), manifest, declared=signals)
+    assert result.delivery_profile == level
+    execution = evaluate(policy_root(), manifest, result)["agent_execution"]
+    assert execution["enforcement_ready"]
+    assert not execution["sandbox_required"]
+    assert execution["sandbox"] is None
+    assert execution["credential_isolation_required"]
 
 
-def test_protected_fails_closed_without_isolation(manifest):
-    manifest["overrides"].pop("agent_execution")
+@pytest.mark.parametrize("missing", ["network_enforcement", "audit_sink"])
+def test_protected_still_requires_network_and_audit(manifest, missing):
+    manifest["overrides"]["agent_execution"].pop(missing)
     result = classify(policy_root(), profile("generic"), manifest, declared={"secrets": True})
-    with pytest.raises(ProcessError, match="requires declared sandbox"):
-        evaluate(policy_root(), manifest, result)
-
-
-def test_standard_requires_native_sandbox(manifest):
-    manifest["overrides"].pop("agent_execution")
-    result = classify(policy_root(), profile("generic"), manifest, declared={"observable_behavior": True})
-    with pytest.raises(ProcessError, match="Standard execution requires"):
+    with pytest.raises(ProcessError, match="network enforcement and audit sink"):
         evaluate(policy_root(), manifest, result)
 
 
@@ -39,6 +47,8 @@ def test_allowlists_extend_deny_defaults_without_granting_production(manifest):
     result = classify(policy_root(), profile("generic"), manifest, declared={"secrets": True})
     obligations = evaluate(policy_root(), manifest, result)
     execution = obligations["agent_execution"]
+    assert execution["sandbox"] == "ephemeral-vm"
+    assert not execution["sandbox_required"]
     assert execution["network_default"] == execution["tool_default"] == "deny"
     assert execution["allowed_network_destinations"] == ["pypi.org"]
     assert execution["production_credentials_prohibited"]

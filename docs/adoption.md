@@ -64,8 +64,17 @@ redirection, interpolation, and compound shell expressions are intentionally not
 supported. Put complex validation in a reviewed repository script and configure
 that script as the command.
 
-Standard/Protected agent execution requires a native sandbox; Protected also
-requires declared network enforcement and an audit sink. See the [security
+### Upgrading to 1.5.0
+
+All profiles and adoption modes can omit the sandbox declaration. Existing
+sandbox values remain valid and appear in evaluation output. No manifest
+schema change is needed. Protected work still requires network enforcement
+and an audit sink. Without host isolation, commands may access unrelated
+files available to the running account. Use a least-privilege account.
+
+Review the inherited control changes, upgrade the pinned revision, regenerate
+the lock and adapters and rerun evaluation and readiness against the new head.
+Earlier pins keep their original requirements. See the [security
 baseline](agent-execution-security.md) and [GitHub
 mapping](../enforcement/github/agent-execution.md).
 

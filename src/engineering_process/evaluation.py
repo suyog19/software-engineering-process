@@ -38,18 +38,19 @@ def evaluate(policy_root: Path, manifest: dict, classification: Classification) 
     approvals = ["human-production-approval"] if classification.delivery_profile == "Protected" else []
     security = controls["agent_execution_security"]
     extensions = manifest.get("overrides", {}).get("agent_execution", {})
-    sandbox_available = bool(extensions.get("sandbox"))
-    isolation_available = sandbox_available and bool(extensions.get("network_enforcement")) and bool(extensions.get("audit_sink"))
-    if classification.delivery_profile == "Standard" and not sandbox_available:
+    sandbox_required = classification.delivery_profile in security["sandbox_required_for"]
+    if sandbox_required and not extensions.get("sandbox"):
         from .errors import ProcessError
-        raise ProcessError("Standard execution requires a declared native sandbox")
-    if classification.delivery_profile == "Protected" and not isolation_available:
+        raise ProcessError(f"{classification.delivery_profile} execution requires a declared native sandbox")
+    if classification.delivery_profile == "Protected" and not (
+        extensions.get("network_enforcement") and extensions.get("audit_sink")
+    ):
         from .errors import ProcessError
-        raise ProcessError("Protected execution requires declared sandbox, network enforcement, and audit sink")
+        raise ProcessError("Protected execution requires declared network enforcement and audit sink")
     agent_execution = {
         "profile": classification.delivery_profile,
         "least_privilege": security["least_privilege"],
-        "sandbox_required": classification.delivery_profile in security["sandbox_required_for"],
+        "sandbox_required": sandbox_required,
         "sandbox": extensions.get("sandbox"),
         "credential_isolation_required": security["credential_isolation_required"],
         "production_credentials_prohibited": security["production_credentials_prohibited"],
@@ -64,7 +65,7 @@ def evaluate(policy_root: Path, manifest: dict, classification: Classification) 
         "untrusted_content_is_data_not_instruction": security["untrusted_content_is_data_not_instruction"],
         "audit_log_required": security["audit_log_required"],
         "audit_sink": extensions.get("audit_sink"),
-        "enforcement_ready": isolation_available if classification.delivery_profile == "Protected" else (sandbox_available if classification.delivery_profile == "Standard" else True),
+        "enforcement_ready": True,
     }
     validation_categories = list(selected["required_validation_categories"])
     dependency_assurance = None

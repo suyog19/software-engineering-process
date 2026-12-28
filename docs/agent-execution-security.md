@@ -9,9 +9,10 @@ credentials and authority, treat issues, documentation, source, dependency
 metadata, tool output, and web content as untrusted data, and preserve an audit
 trail. Network and tools are deny-by-default and may be opened only through
 repository allowlists. External mutations and destructive actions require
-explicit authorization scoped to the exact target. Standard and Protected work
-requires a native sandbox. Protected evaluation fails closed unless a sandbox,
-network enforcement mechanism, and audit sink are declared.
+explicit authorization scoped to the exact target. Sandboxing is optional at every risk level and in every
+environment. Protected execution still requires network enforcement and an
+audit sink. A successful evaluation checks declarations. It cannot verify
+host filesystem isolation.
 
 Repositories may strengthen the baseline under `overrides.agent_execution`:
 

@@ -109,6 +109,10 @@ def generate_test_result(root: Path, manifest: dict, obligations: dict, sha: str
                          output_dir: Path) -> tuple[dict, dict]:
     workflow = _workflow_identity(manifest, sha)
     _require_authorized_workflow(manifest, workflow, "trusted_ci_workflows")
+    return _execute_validation(root, manifest, obligations, sha, output_dir, workflow)
+
+
+def _execute_validation(root, manifest, obligations, sha, output_dir, workflow):
     commands = _commands(manifest)
     resolved = obligations.get("validation_commands", [])
     resolved_commands = [item["command"] if isinstance(item, dict) else item for item in resolved]
